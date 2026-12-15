@@ -76,6 +76,18 @@ const api = async (path, body) => {
   return j;
 };
 
+// AI models to play the buyer, best first. If Deepgram can't use one, the page moves to the next.
+const PREFERRED = [{ type: 'anthropic', model: 'claude-haiku-4-5' }, { type: 'anthropic', model: 'claude-haiku-5-5' }, { type: 'open_ai', model: 'gpt-4.1-mini' }, { type: 'open_ai', model: 'gpt-4o-mini' }];
+async function availableModels() {
+  try {
+    const r = await fetch('/api/models', { headers: { 'x-demo-code': code } });
+    if (!r.ok) return PREFERRED;
+    const text = JSON.stringify(await r.json());
+    const ok = PREFERRED.filter(m => text.includes(`"${m.model}"`));
+    return ok.length ? ok : PREFERRED;
+  } catch { return PREFERRED; }
+}
+
 function buyerPrompt(p) {
   return `You are role-playing a home buyer visiting an Ence Homes model home in Southern Utah, talking out loud with a sales agent named ${AGENT} who is practicing.
 Your character: ${p.brief}
@@ -117,7 +129,7 @@ function session(p) {
     h('div', { class: 'card' }, status, chat, errBox, h('div', { class: 'row', style: 'margin-top:10px' }, start, end)),
     h('button', { class: 'btn ghost', onclick: () => { stop(); picker(); } }, '‹ Pick a different buyer'));
 
-  S = { p, ws: null, ctx: null, stream: null, node: null, sources: [], nextAt: 0, history: [], t0: 0, timer: null, ka: null, lastSpeech: 0, ended: false };
+  S = { p, modelIdx: 0, models: [], ready: false, ws: null, ctx: null, stream: null, node: null, sources: [], nextAt: 0, history: [], t0: 0, timer: null, ka: null, lastSpeech: 0, ended: false };
   const setStatus = (cls, text) => { status.className = 'status s-' + cls; statusText.textContent = text; };
   const showErr = m => { errBox.textContent = m; errBox.hidden = false; };
   const add = (who, text) => { S.history.push({ who, text }); chat.append(h('div', { class: 'b ' + who }, h('small', {}, who === 'agent' ? AGENT : p.name), text)); chat.scrollTop = chat.scrollHeight; };
@@ -135,31 +147,48 @@ function session(p) {
     await S.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([worklet], { type: 'application/javascript' })));
     const src = S.ctx.createMediaStreamSource(S.stream);
     S.node = new AudioWorkletNode(S.ctx, 'mic'); src.connect(S.node);
-    let ready = false;
-    S.node.port.onmessage = e => { if (ready && S.ws?.readyState === 1) S.ws.send(e.data); };
+    S.node.port.onmessage = e => { if (S.ready && S.ws?.readyState === 1) S.ws.send(e.data); };
 
-    S.ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', ['bearer', token]);
-    S.ws.binaryType = 'arraybuffer';
-    S.ws.onopen = () => S.ws.send(JSON.stringify({ type: 'Settings',
+    S.models = await availableModels();
+    S.ka = setInterval(() => { if (S.ws?.readyState === 1) S.ws.send(JSON.stringify({ type: 'KeepAlive' })); }, 8000);
+    connect(token);
+  }
+
+  // Connect (or reconnect with the next AI model if one fails to think). The conversation so far is carried over.
+  function connect(token) {
+    const model = S.models[S.modelIdx];
+    S.ready = false; S.switching = false;
+    const ws = S.ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', ['bearer', token]);
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'Settings',
       audio: { input: { encoding: 'linear16', sample_rate: 24000 }, output: { encoding: 'linear16', sample_rate: 24000, container: 'none' } },
       agent: { language: 'en',
         listen: { provider: { type: 'deepgram', model: 'flux-general-en', version: 'v2' } },
-        think: { provider: { type: 'anthropic', model: 'claude-haiku-5-5', temperature: 0.8 }, prompt: buyerPrompt(p) },
+        think: { provider: { type: model.type, model: model.model, temperature: 0.7 }, prompt: buyerPrompt(p) },
         speak: { provider: { type: 'deepgram', model: p.voice } },
-        greeting: p.opening } }));
-    S.ws.onmessage = e => {
+        ...(S.history.length ? { context: { messages: S.history.map(x => ({ type: 'History', role: x.who === 'agent' ? 'user' : 'assistant', content: x.text })) } } : { greeting: p.opening }) } }));
+    ws.onmessage = e => {
+      if (ws !== S.ws) return;
       if (typeof e.data !== 'string') return play(e.data);
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.type === 'SettingsApplied') { ready = true; S.t0 = Date.now(); S.lastSpeech = Date.now(); end.disabled = false; tick(); setStatus('talking', 'Buyer is talking…'); }
+      if (m.type === 'SettingsApplied') { S.ready = true; S.lastSpeech = Date.now(); end.disabled = false; if (!S.t0) { S.t0 = Date.now(); tick(); setStatus('talking', 'Buyer is talking…'); } else setStatus('listening', 'Reconnected. Go ahead.'); }
       else if (m.type === 'UserStartedSpeaking') { flush(); S.lastSpeech = Date.now(); setStatus('listening', 'Listening…'); }
       else if (m.type === 'AgentThinking') setStatus('thinking', 'Buyer is thinking…');
       else if (m.type === 'AgentAudioDone') setStatus('listening', 'Your turn. Just talk.');
       else if (m.type === 'ConversationText') { add(m.role === 'user' ? 'agent' : 'buyer', m.content); S.lastSpeech = Date.now(); }
-      else if (m.type === 'Error') showErr(`Deepgram: ${m.description || m.message || 'error'}${m.code ? ` (${m.code})` : ''}`);
+      else if (m.type === 'Warning') console.warn('Deepgram warning', m);
+      else if (m.type === 'Error') {
+        if (m.code === 'FAILED_TO_THINK' && S.modelIdx + 1 < S.models.length) {
+          S.modelIdx++; S.ready = false; S.switching = true; setStatus('thinking', 'Switching AI model…');
+          try { ws.close(); } catch {}
+          api('/api/token').then(t => connect(t.access_token)).catch(err => showErr(err.message));
+          return;
+        }
+        showErr(`Deepgram: ${m.description || m.message || 'error'}${m.code ? ` (${m.code})` : ''}`);
+      }
     };
-    S.ws.onerror = () => showErr('Lost the connection to Deepgram.');
-    S.ws.onclose = ev => { if (!S || S.ended) return; setStatus('idle', 'Disconnected'); if (!ready) { start.disabled = false; showErr(`Couldn't start the voice session (code ${ev.code}). Check the Deepgram key and try again.`); } };
-    S.ka = setInterval(() => { if (S.ws?.readyState === 1) S.ws.send(JSON.stringify({ type: 'KeepAlive' })); }, 8000);
+    ws.onerror = () => { if (ws === S.ws) showErr('Lost the connection to Deepgram.'); };
+    ws.onclose = ev => { if (!S || S.ended || S.switching || ws !== S.ws) return; setStatus('idle', 'Disconnected'); if (!S.ready) { start.disabled = false; showErr(`Couldn't start the voice session (code ${ev.code}). Check the Deepgram key and try again.`); } };
   }
 
   function play(buf) {
