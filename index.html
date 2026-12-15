@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ence sales practice · live voice demo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Roboto+Flex:opsz,wght@8..144,400;8..144,600&display=swap">
+<style>
+:root { --maroon:#7a1f2b; --maroon-d:#561520; --tan:#f3e8df; --ink:#241c1a; --muted:#7b6f69; --line:#e9dfd6; --paper:#fffdfa; --sand:#faf6f1; --green:#2e9e4f; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:linear-gradient(160deg,#3a1f24,#7a1f2b 55%,#c9a28a); min-height:100vh; font:16px/1.5 'Roboto Flex',system-ui,sans-serif; color:var(--ink); display:flex; justify-content:center; padding:24px 12px; }
+.app { width:100%; max-width:720px; background:var(--sand); border-radius:18px; box-shadow:0 30px 80px rgba(0,0,0,.4); overflow:hidden; }
+header { background:var(--maroon); color:#fff; padding:18px 22px; } header h1 { font:700 26px/1.1 'Playfair Display',serif; margin:0; } header p { margin:4px 0 0; opacity:.85; font-size:14px; }
+main { padding:18px 22px 24px; }
+.card { background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:12px; }
+h2 { font:600 20px 'Playfair Display',serif; margin:0 0 8px; }
+.personas { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+.persona { text-align:left; background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:10px 12px; cursor:pointer; font:inherit; }
+.persona b { display:block; color:var(--maroon); } .persona small { color:var(--muted); font-size:12.5px; }
+.persona:focus-visible, button:focus-visible { outline:3px solid #d39b2a; outline-offset:2px; }
+.btn { display:block; width:100%; border:0; border-radius:12px; padding:13px 16px; font:600 16px inherit; font-family:inherit; background:var(--maroon); color:#fff; cursor:pointer; min-height:44px; }
+.btn:hover { background:var(--maroon-d); } .btn:disabled { opacity:.5; cursor:default; }
+.btn.ghost { background:none; color:var(--maroon); border:1px solid var(--line); }
+.row { display:flex; gap:8px; } .row > * { flex:1; }
+.status { display:flex; align-items:center; gap:10px; font-weight:600; margin:6px 0 10px; }
+.dot { width:12px; height:12px; border-radius:50%; background:#bbb; flex:none; }
+.s-listening .dot { background:var(--green); animation:pulse 1.2s infinite; } .s-talking .dot { background:var(--maroon); animation:pulse .6s infinite; } .s-thinking .dot { background:#d39b2a; }
+@keyframes pulse { 50% { transform:scale(1.5); opacity:.6; } }
+.chat { display:flex; flex-direction:column; gap:8px; max-height:44vh; min-height:160px; overflow:auto; padding:4px 2px; }
+.b { max-width:85%; border-radius:14px; padding:8px 12px; font-size:15px; } .b small { display:block; font-size:11px; opacity:.7; }
+.b.buyer { background:#e7e9ee; align-self:flex-start; border-bottom-left-radius:4px; } .b.agent { background:var(--maroon); color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
+.err { background:#fdecea; color:#8a2318; border-radius:10px; padding:8px 12px; font-size:14px; margin:8px 0; }
+.muted { color:var(--muted); font-size:13px; } .fine { color:var(--muted); font-size:12px; text-align:center; margin-top:10px; }
+.ring { width:72px; height:72px; border-radius:50%; display:grid; place-content:center; text-align:center; line-height:1; flex:none; background:radial-gradient(closest-side,var(--paper) 78%,transparent 80% 100%),conic-gradient(var(--maroon) calc(var(--p)*360deg),var(--line) 0); }
+.ring b { font:700 22px 'Playfair Display',serif; } .ring small { font-size:9px; color:var(--muted); }
+.head { display:flex; gap:14px; align-items:center; }
+.steps { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:9px; }
+.steps li { border-left:3px solid var(--line); padding-left:10px; } .steps li.hit { border-color:var(--green); } .steps li.partial { border-color:#d39b2a; } .steps li.missed { border-color:#c0392b; }
+.chip { float:right; font-size:11px; border-radius:99px; padding:2px 8px; background:#e7e9ee; } .hit .chip { background:#e3f4e8; color:#1f7a3c; } .partial .chip { background:#fbf0d9; color:#8a5d0b; } .missed .chip { background:#fdecea; color:#a02a1f; }
+.q { display:block; font-style:italic; color:var(--maroon-d); font-size:13.5px; } .steps small { color:var(--muted); font-size:12px; }
+dl { display:grid; grid-template-columns:96px 1fr; gap:6px 10px; margin:0; font-size:14px; } dt { color:var(--muted); font-size:12.5px; } dd { margin:0; }
+input[type=password] { width:100%; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:16px inherit; margin:6px 0; }
+[hidden] { display:none !important; }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>Practice with an AI buyer</h1><p>Ence Homes sales coaching · live voice demo (Deepgram Voice Agent + Claude)</p></header>
+  <main id="main"><p class="muted">Loading…</p></main>
+</div>
+<script>
+{
+const PASS_MARK = 70;
+const PERSONAS = [
+  { id: 'first-time', name: 'First-time buyer', voice: 'aura-2-thalia-en', brief: 'Alex, 29, renting in St. George, first home, nervous about the process and monthly payment, has not talked to a lender.', opening: 'Hi! We are just kind of looking. We have never bought a house before.' },
+  { id: 'relocation', name: 'Relocation', voice: 'aura-2-apollo-en', brief: 'Jordan, 41, moving from Sacramento for a hospital job in 3 months, family of four, needs a home office, has a lender back home.', opening: 'Hey there. We are moving down from California this spring and trying to figure out the area.' },
+  { id: 'investor', name: 'Investor', voice: 'aura-2-orion-en', brief: 'Chris, 52, owns two rentals, wants a low-maintenance home to rent out, focused on HOA rules and rental demand, pays cash or a big down payment.', opening: 'Afternoon. I am looking at a few builders for a rental property.' },
+  { id: 'couple', name: 'Couple deciding together', voice: 'aura-2-asteria-en', brief: 'Sam and Taylor, 35, disagree: Sam wants a big yard, Taylor wants single level and a short commute; both must agree before any next step. You speak for both of them.', opening: 'Hi, we are the Mendes family. We have very different wish lists, so good luck!' },
+  { id: 'rate', name: 'Rate-sensitive buyer', voice: 'aura-2-luna-en', brief: 'Morgan, 38, pre-approved but scared of interest rates, asks about rate buydowns and incentives, may wait for rates to drop.', opening: 'Hello. Honestly we are not sure if now is the right time with rates where they are.' },
+  { id: 'resale', name: 'Resale comparison shopper', voice: 'aura-2-arcas-en', brief: 'Pat, 47, has toured resale homes in Washington and Hurricane, thinks new builds cost more and take too long.', opening: 'Hi. I saw a resale home last week that was cheaper than this, so convince me.' },
+];
+const STEP_NAMES = { greet: 'Warm greeting and names', register: 'Registration', discover: 'Discovery', financing: 'Financing and lender', demo: 'Plan tied to needs', homesite: 'Homesite walk or map', value: 'Included features and incentives', competition: 'Competition and resale', urgency: 'Urgency without pressure', nextstep: 'Ask for the next step' };
+const LABEL = { hit: 'Hit', partial: 'Partial', missed: 'Missed', no_evidence: 'Not enough evidence' };
+const params = new URLSearchParams(location.search);
+const AGENT = (params.get('agent') || 'Brooke').slice(0, 30);
+const main = document.getElementById('main');
+
+const h = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'class') n.className = v; else n.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c != null && c !== false) n.append(c instanceof Node ? c : document.createTextNode(String(c))); return n; };
+let code = ''; try { code = sessionStorage.getItem('ence-demo-code') || ''; } catch {}
+const api = async (path, body) => {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-demo-code': code }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { const e = new Error(j.message || 'Passcode needed'); e.passcode = true; throw e; }
+  if (!r.ok) throw new Error(j.message || `Request failed (${r.status})`);
+  return j;
+};
+
+function buyerPrompt(p) {
+  return `You are role-playing a home buyer visiting an Ence Homes model home in Southern Utah, talking out loud with a sales agent named ${AGENT} who is practicing.
+Your character: ${p.brief}
+Stay in character as the buyer. Speak naturally in 1 to 3 short sentences per turn, like a real person in conversation. React to what the agent actually says. Be realistic, not easy: reveal details only when asked good questions, push back when something is vague, and agree to a next step only if the agent earns it.
+You may ask about price, but never state Ence prices, dollar figures or interest rates yourself.
+Never mention that you are an AI, never describe actions, and never use lists or formatting. Only say what the buyer says.`;
+}
+
+// ---------------- screens ----------------
+function picker(err) {
+  main.replaceChildren(
+    err ? h('div', { class: 'err' }, err) : null,
+    h('div', { class: 'card' }, h('h2', {}, 'Pick a buyer'),
+      h('p', { class: 'muted' }, `Talk naturally, hands-free. The buyer answers when you finish speaking, and you can interrupt. Scored on Ence's 10 sales steps; ${PASS_MARK} passes. Use headphones for the best result.`),
+      h('div', { class: 'personas' }, PERSONAS.map(p => h('button', { class: 'persona', onclick: () => session(p) }, h('b', {}, p.name), h('small', {}, p.brief))))),
+    h('p', { class: 'fine' }, 'Fictional buyers for practice. Audio goes to Deepgram for the live conversation; the transcript goes to Claude for scoring.'));
+}
+
+function passcodeScreen(next) {
+  const input = h('input', { type: 'password', placeholder: 'Demo passcode', 'aria-label': 'Demo passcode', autocomplete: 'off' });
+  main.replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Demo passcode'), h('p', { class: 'muted' }, 'This demo uses paid voice and AI services, so it is protected.'), input,
+    h('button', { class: 'btn', onclick: () => { code = input.value.trim(); try { sessionStorage.setItem('ence-demo-code', code); } catch {} next(); } }, 'Continue')));
+  input.focus();
+}
+
+// ---------------- live session ----------------
+let S = null;
+function session(p) {
+  const chat = h('div', { class: 'chat', 'aria-live': 'polite' });
+  const statusText = h('span', {}, 'Tap Start and say hello.');
+  const status = h('div', { class: 'status' }, h('span', { class: 'dot' }), statusText);
+  const errBox = h('div', { class: 'err', hidden: true });
+  const clock = h('span', { class: 'muted' }, '0:00');
+  const start = h('button', { class: 'btn', onclick: () => begin() }, '🎙 Start talking');
+  const end = h('button', { class: 'btn ghost', disabled: true, onclick: () => finish() }, 'End and score');
+  main.replaceChildren(
+    h('div', { class: 'card' }, h('div', { class: 'row', style: 'align-items:baseline' }, h('h2', {}, p.name), h('div', { style: 'text-align:right' }, clock)), h('p', { class: 'muted' }, p.brief)),
+    h('div', { class: 'card' }, status, chat, errBox, h('div', { class: 'row', style: 'margin-top:10px' }, start, end)),
+    h('button', { class: 'btn ghost', onclick: () => { stop(); picker(); } }, '‹ Pick a different buyer'));
+
+  S = { p, ws: null, ctx: null, stream: null, node: null, sources: [], nextAt: 0, history: [], t0: 0, timer: null, ka: null, lastSpeech: 0, ended: false };
+  const setStatus = (cls, text) => { status.className = 'status s-' + cls; statusText.textContent = text; };
+  const showErr = m => { errBox.textContent = m; errBox.hidden = false; };
+  const add = (who, text) => { S.history.push({ who, text }); chat.append(h('div', { class: 'b ' + who }, h('small', {}, who === 'agent' ? AGENT : p.name), text)); chat.scrollTop = chat.scrollHeight; };
+
+  async function begin() {
+    start.disabled = true; errBox.hidden = true; setStatus('thinking', 'Connecting…');
+    let token;
+    try { token = (await api('/api/token')).access_token; }
+    catch (e) { if (e.passcode) return passcodeScreen(() => session(p)); start.disabled = false; setStatus('idle', 'Not connected'); return showErr(e.message); }
+    try {
+      S.ctx = new AudioContext({ sampleRate: 24000 });
+      S.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    } catch (e) { start.disabled = false; setStatus('idle', 'Microphone blocked'); return showErr('The microphone was blocked. Allow it in the browser and try again.'); }
+    const worklet = `class M extends AudioWorkletProcessor{constructor(){super();this.b=[]}process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++)this.b.push(c[k]);if(this.b.length>=960){const o=new Int16Array(this.b.length);for(let k=0;k<this.b.length;k++){const s=Math.max(-1,Math.min(1,this.b[k]));o[k]=s<0?s*0x8000:s*0x7fff}this.port.postMessage(o.buffer,[o.buffer]);this.b=[]}}return true}}registerProcessor('mic',M)`;
+    await S.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([worklet], { type: 'application/javascript' })));
+    const src = S.ctx.createMediaStreamSource(S.stream);
+    S.node = new AudioWorkletNode(S.ctx, 'mic'); src.connect(S.node);
+    let ready = false;
+    S.node.port.onmessage = e => { if (ready && S.ws?.readyState === 1) S.ws.send(e.data); };
+
+    S.ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', ['bearer', token]);
+    S.ws.binaryType = 'arraybuffer';
+    S.ws.onopen = () => S.ws.send(JSON.stringify({ type: 'Settings',
+      audio: { input: { encoding: 'linear16', sample_rate: 24000 }, output: { encoding: 'linear16', sample_rate: 24000, container: 'none' } },
+      agent: { language: 'en',
+        listen: { provider: { type: 'deepgram', model: 'flux-general-en', version: 'v2' } },
+        think: { provider: { type: 'anthropic', model: 'claude-haiku-5-5', temperature: 0.8 }, prompt: buyerPrompt(p) },
+        speak: { provider: { type: 'deepgram', model: p.voice } },
+        greeting: p.opening } }));
+    S.ws.onmessage = e => {
+      if (typeof e.data !== 'string') return play(e.data);
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === 'SettingsApplied') { ready = true; S.t0 = Date.now(); S.lastSpeech = Date.now(); end.disabled = false; tick(); setStatus('talking', 'Buyer is talking…'); }
+      else if (m.type === 'UserStartedSpeaking') { flush(); S.lastSpeech = Date.now(); setStatus('listening', 'Listening…'); }
+      else if (m.type === 'AgentThinking') setStatus('thinking', 'Buyer is thinking…');
+      else if (m.type === 'AgentAudioDone') setStatus('listening', 'Your turn. Just talk.');
+      else if (m.type === 'ConversationText') { add(m.role === 'user' ? 'agent' : 'buyer', m.content); S.lastSpeech = Date.now(); }
+      else if (m.type === 'Error') showErr(`Deepgram: ${m.description || m.message || 'error'}${m.code ? ` (${m.code})` : ''}`);
+    };
+    S.ws.onerror = () => showErr('Lost the connection to Deepgram.');
+    S.ws.onclose = ev => { if (!S || S.ended) return; setStatus('idle', 'Disconnected'); if (!ready) { start.disabled = false; showErr(`Couldn't start the voice session (code ${ev.code}). Check the Deepgram key and try again.`); } };
+    S.ka = setInterval(() => { if (S.ws?.readyState === 1) S.ws.send(JSON.stringify({ type: 'KeepAlive' })); }, 8000);
+  }
+
+  function play(buf) {
+    const i16 = new Int16Array(buf), f = new Float32Array(i16.length);
+    for (let k = 0; k < i16.length; k++) f[k] = i16[k] / 0x8000;
+    const ab = S.ctx.createBuffer(1, f.length, 24000); ab.copyToChannel(f, 0);
+    const s = S.ctx.createBufferSource(); s.buffer = ab; s.connect(S.ctx.destination);
+    S.nextAt = Math.max(S.nextAt, S.ctx.currentTime + 0.02); s.start(S.nextAt); S.nextAt += ab.duration;
+    S.sources.push(s); s.onended = () => { S.sources = S.sources.filter(x => x !== s); };
+    if (!statusText.textContent.startsWith('Buyer is talking')) setStatus('talking', 'Buyer is talking (just talk to interrupt)');
+  }
+  function flush() { for (const s of S.sources) { try { s.stop(); } catch {} } S.sources = []; S.nextAt = S.ctx ? S.ctx.currentTime : 0; }
+  function tick() {
+    S.timer = setInterval(() => {
+      const s = Math.floor((Date.now() - S.t0) / 1000); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      if (Date.now() - S.lastSpeech > 90000) { showErr('No one has spoken for 90 seconds, so the session ended to save minutes.'); finish(); }
+      if (s >= 15 * 60) { showErr('Practice sessions stop at 15 minutes.'); finish(); }
+    }, 1000);
+  }
+
+  async function finish() {
+    if (!S || S.ended) return;
+    const hist = S.history.slice(); stop();
+    if (hist.filter(x => x.who === 'agent').length < 2) { return picker('Say a little more next time. The session was too short to score.'); }
+    const transcript = hist.map(x => `${x.who === 'agent' ? AGENT : 'Buyer'}: ${x.text}`).join('\n');
+    main.replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Scoring your practice…'), h('p', { class: 'muted' }, 'Claude is checking the 10 sales steps against what was said.')));
+    try { results(p, await api('/api/score', { transcript }), transcript); }
+    catch (e) {
+      if (e.passcode) return passcodeScreen(() => picker());
+      main.replaceChildren(h('div', { class: 'err' }, e.message), h('div', { class: 'card' }, h('h2', {}, 'Your conversation'), h('pre', { style: 'white-space:pre-wrap;font:inherit;font-size:14px' }, transcript)),
+        h('button', { class: 'btn', onclick: () => session(p) }, 'Practice again'));
+    }
+  }
+}
+
+function stop() {
+  if (!S) return;
+  S.ended = true;
+  clearInterval(S.timer); clearInterval(S.ka);
+  try { S.ws?.close(); } catch {}
+  try { S.node?.disconnect(); } catch {}
+  S.stream?.getTracks().forEach(t => t.stop());
+  try { S.ctx?.close(); } catch {}
+}
+
+function results(p, sc, transcript) {
+  const ok = sc.total >= PASS_MARK;
+  main.replaceChildren(
+    h('div', { class: 'card head' }, h('div', { class: 'ring', style: `--p:${sc.total / 100}` }, h('b', {}, sc.total), h('small', {}, 'of 100')),
+      h('div', {}, h('h2', { style: 'margin:0' }, ok ? 'Passed ✓' : 'Keep practicing'), h('span', { class: 'muted' }, `${p.name} · pass mark ${PASS_MARK}`))),
+    h('div', { class: 'card' }, h('h2', {}, 'Feedback'), h('dl', {}, h('dt', {}, 'Strength'), h('dd', {}, sc.strength), h('dt', {}, 'Growth area'), h('dd', {}, sc.growthArea), h('dt', {}, 'Next step'), h('dd', {}, sc.nextStep))),
+    h('div', { class: 'card' }, h('h2', {}, 'Sales steps'), h('ul', { class: 'steps' }, sc.steps.map(s => h('li', { class: s.result }, h('span', { class: 'chip' }, LABEL[s.result]), h('b', {}, STEP_NAMES[s.id] || s.id),
+      s.quote ? h('span', { class: 'q' }, `“${s.quote}”`) : null, s.reason ? h('small', {}, s.reason) : null)))),
+    h('details', { class: 'card' }, h('summary', {}, 'Transcript'), h('pre', { style: 'white-space:pre-wrap;font:inherit;font-size:14px' }, transcript)),
+    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => session(p) }, 'Practice again'), h('button', { class: 'btn ghost', onclick: () => picker() }, 'Pick another buyer')));
+}
+
+addEventListener('pagehide', stop);
+picker();
+}
+</script>
+</body>
+</html>
