@@ -91,7 +91,8 @@ function picker(err) {
     h('div', { class: 'card' }, h('h2', {}, 'Pick a buyer'),
       h('p', { class: 'muted' }, `Talk naturally, hands-free. The buyer answers when you finish speaking, and you can interrupt. Scored on Ence's 10 sales steps; ${PASS_MARK} passes. Use headphones for the best result.`),
       h('div', { class: 'personas' }, PERSONAS.map(p => h('button', { class: 'persona', onclick: () => session(p) }, h('b', {}, p.name), h('small', {}, p.brief))))),
-    h('p', { class: 'fine' }, 'Fictional buyers for practice. Audio goes to Deepgram for the live conversation; the transcript goes to Claude for scoring.'));
+    h('p', { class: 'fine' }, 'Fictional buyers for practice. Audio goes to Deepgram for the live conversation; the transcript goes to Claude for scoring. ',
+      code ? h('a', { href: '#', onclick: e => { e.preventDefault(); code = ''; try { sessionStorage.removeItem('ence-demo-code'); } catch {} passcodeScreen(() => picker()); } }, 'Change passcode') : null));
 }
 
 function passcodeScreen(next) {
