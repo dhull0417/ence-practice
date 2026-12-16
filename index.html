@@ -66,6 +66,7 @@ const params = new URLSearchParams(location.search);
 const AGENT = (params.get('agent') || 'Brooke').slice(0, 30);
 const main = document.getElementById('main');
 
+const show = (...kids) => main.replaceChildren(...kids.flat().filter(k => k != null && k !== false)); // the browser prints a bare null as text
 const h = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'class') n.className = v; else n.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c != null && c !== false) n.append(c instanceof Node ? c : document.createTextNode(String(c))); return n; };
 let code = ''; try { code = sessionStorage.getItem('ence-demo-code') || ''; } catch {}
 const api = async (path, body) => {
@@ -99,7 +100,7 @@ Never mention that you are an AI, never describe actions, and never use lists or
 
 // ---------------- screens ----------------
 function picker(err) {
-  main.replaceChildren(
+  show(
     err ? h('div', { class: 'err' }, err) : null,
     h('div', { class: 'card' }, h('h2', {}, 'Pick a buyer'),
       h('p', { class: 'muted' }, `Talk naturally, hands-free. The buyer answers when you finish speaking, and you can interrupt. Scored on Ence's 10 sales steps; ${PASS_MARK} passes. Use headphones for the best result.`),
@@ -110,7 +111,7 @@ function picker(err) {
 
 function passcodeScreen(next) {
   const input = h('input', { type: 'password', placeholder: 'Demo passcode', 'aria-label': 'Demo passcode', autocomplete: 'off' });
-  main.replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Demo passcode'), h('p', { class: 'muted' }, 'This demo uses paid voice and AI services, so it is protected.'), input,
+  show(h('div', { class: 'card' }, h('h2', {}, 'Demo passcode'), h('p', { class: 'muted' }, 'This demo uses paid voice and AI services, so it is protected.'), input,
     h('button', { class: 'btn', onclick: () => { code = input.value.trim(); try { sessionStorage.setItem('ence-demo-code', code); } catch {} next(); } }, 'Continue')));
   input.focus();
 }
@@ -125,7 +126,7 @@ function session(p) {
   const clock = h('span', { class: 'muted' }, '0:00');
   const start = h('button', { class: 'btn', onclick: () => begin() }, '🎙 Start talking');
   const end = h('button', { class: 'btn ghost', disabled: true, onclick: () => finish() }, 'End and score');
-  main.replaceChildren(
+  show(
     h('div', { class: 'card' }, h('div', { class: 'row', style: 'align-items:baseline' }, h('h2', {}, p.name), h('div', { style: 'text-align:right' }, clock)), h('p', { class: 'muted' }, p.brief)),
     h('div', { class: 'card' }, status, chat, errBox, h('div', { class: 'row', style: 'margin-top:10px' }, start, end)),
     h('button', { class: 'btn ghost', onclick: () => { stop(); picker(); } }, '‹ Pick a different buyer'));
@@ -215,11 +216,11 @@ function session(p) {
     const hist = S.history.slice(); stop();
     if (hist.filter(x => x.who === 'agent').length < 2) { return picker('Say a little more next time. The session was too short to score.'); }
     const transcript = hist.map(x => `${x.who === 'agent' ? AGENT : 'Buyer'}: ${x.text}`).join('\n');
-    main.replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Scoring your practice…'), h('p', { class: 'muted' }, 'Claude is checking the 10 sales steps against what was said.')));
+    show(h('div', { class: 'card' }, h('h2', {}, 'Scoring your practice…'), h('p', { class: 'muted' }, 'Claude is checking the 10 sales steps against what was said.')));
     try { results(p, await api('/api/score', { transcript }), transcript); }
     catch (e) {
       if (e.passcode) return passcodeScreen(() => picker());
-      main.replaceChildren(h('div', { class: 'err' }, e.message), h('div', { class: 'card' }, h('h2', {}, 'Your conversation'), h('pre', { style: 'white-space:pre-wrap;font:inherit;font-size:14px' }, transcript)),
+      show(h('div', { class: 'err' }, e.message), h('div', { class: 'card' }, h('h2', {}, 'Your conversation'), h('pre', { style: 'white-space:pre-wrap;font:inherit;font-size:14px' }, transcript)),
         h('button', { class: 'btn', onclick: () => session(p) }, 'Practice again'));
     }
   }
@@ -237,7 +238,7 @@ function stop() {
 
 function results(p, sc, transcript) {
   const ok = sc.total >= PASS_MARK;
-  main.replaceChildren(...[
+  show(...[
     h('div', { class: 'card head' }, h('div', { class: 'ring', style: `--p:${sc.total / 100}` }, h('b', {}, sc.total), h('small', {}, 'of 100')),
       h('div', {}, h('h2', { style: 'margin:0' }, ok ? 'Passed ✓' : 'Keep practicing'), h('span', { class: 'muted' }, `${p.name} · pass mark ${PASS_MARK}`))),
     h('div', { class: 'card' }, h('h2', {}, 'Feedback'), h('dl', {}, h('dt', {}, 'Strength'), h('dd', {}, sc.strength), h('dt', {}, 'Growth area'), h('dd', {}, sc.growthArea), h('dt', {}, 'Next step'), h('dd', {}, sc.nextStep))),
