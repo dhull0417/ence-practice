@@ -19,11 +19,11 @@ test('token: passcode enforced when set', async () => {
 test('score: fabricated quote becomes no_evidence; unreadable answer is 422', async () => {
   process.env.ANTHROPIC_API_KEY = 'a';
   const t = 'Brooke: Welcome in, what are your names? Buyer: We are the Mendes family. Brooke: Have you talked with a lender about a rate buydown yet? Buyer: Not yet, rates scare us. Brooke: Can we set a time Saturday to meet our lender?';
-  global.fetch = async () => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: JSON.stringify({ steps: [{ id: 'financing', result: 'hit', quote: 'Have you talked with a lender about a rate buydown yet?' }, { id: 'value', result: 'hit', quote: 'solar is included on every home' }], strength: 's' }) }] }) });
+  global.fetch = async () => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: JSON.stringify({ steps: [{ id: 'value_before_price', result: 'hit', quote: 'Have you talked with a lender about a rate buydown yet?' }, { id: 'summary_solution', result: 'hit', quote: 'solar is included on every home' }], strength: 's' }) }] }) });
   const r = await call(score, { body: { transcript: t } });
   assert.equal(r.statusCode, 200);
-  assert.equal(r.body.steps.find(s => s.id === 'financing').result, 'hit');
-  assert.equal(r.body.steps.find(s => s.id === 'value').result, 'no_evidence');
+  assert.equal(r.body.steps.find(s => s.id === 'value_before_price').result, 'hit');
+  assert.equal(r.body.steps.find(s => s.id === 'summary_solution').result, 'no_evidence');
   global.fetch = async () => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: 'sorry' }] }) });
   assert.equal((await call(score, { body: { transcript: t } })).statusCode, 422);
 });

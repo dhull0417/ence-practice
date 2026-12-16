@@ -60,7 +60,7 @@ const PERSONAS = [
   { id: 'rate', name: 'Rate-sensitive buyer', voice: 'aura-2-luna-en', brief: 'Morgan, 38, pre-approved but scared of interest rates, asks about rate buydowns and incentives, may wait for rates to drop.', opening: 'Hello. Honestly we are not sure if now is the right time with rates where they are.' },
   { id: 'resale', name: 'Resale comparison shopper', voice: 'aura-2-arcas-en', brief: 'Pat, 47, has toured resale homes in Washington and Hurricane, thinks new builds cost more and take too long.', opening: 'Hi. I saw a resale home last week that was cheaper than this, so convince me.' },
 ];
-const STEP_NAMES = { greet: 'Warm greeting and names', register: 'Registration', discover: 'Discovery', financing: 'Financing and lender', demo: 'Plan tied to needs', homesite: 'Homesite walk or map', value: 'Included features and incentives', competition: 'Competition and resale', urgency: 'Urgency without pressure', nextstep: 'Ask for the next step' };
+const STEP_NAMES = { relationship: 'Relationship', motivation: 'Motivation: why move, why now', dissatisfaction: 'Current Dissatisfaction', future_promise: 'Future Promise: must-haves and why', summary_dissatisfaction: 'Vision agreement: Summary Dissatisfaction', summary_solution: 'Vision agreement: Summary Solution', value_before_price: 'Value before price', objections: 'Objections as signposts', urgency: 'Why today', ask: 'Ask for the sale or the return appointment' };
 const LABEL = { hit: 'Hit', partial: 'Partial', missed: 'Missed', no_evidence: 'Not enough evidence' };
 const params = new URLSearchParams(location.search);
 const AGENT = (params.get('agent') || 'Brooke').slice(0, 30);
@@ -92,6 +92,7 @@ function buyerPrompt(p) {
   return `You are role-playing a home buyer visiting an Ence Homes model home in Southern Utah, talking out loud with a sales agent named ${AGENT} who is practicing.
 Your character: ${p.brief}
 Stay in character as the buyer. Speak naturally in 1 to 3 short sentences per turn, like a real person in conversation. React to what the agent actually says. Be realistic, not easy: reveal details only when asked good questions, push back when something is vague, and agree to a next step only if the agent earns it.
+How to test the agent (the 4:2 Formula and Myers Barnes methods): don't volunteer why you're moving or what isn't working in your current home; share it only when asked, and more when the agent digs deeper. Ask about price or incentives early to see whether the agent builds value first. Raise one or two realistic worries and relax only if the agent hears you out and answers. Warm up when the agent summarizes your situation correctly. Agree to a next step only if the agent clearly asks for one.
 You may ask about price, but never state Ence prices, dollar figures or interest rates yourself.
 Never mention that you are an AI, never describe actions, and never use lists or formatting. Only say what the buyer says.`;
 }
@@ -236,14 +237,16 @@ function stop() {
 
 function results(p, sc, transcript) {
   const ok = sc.total >= PASS_MARK;
-  main.replaceChildren(
+  main.replaceChildren(...[
     h('div', { class: 'card head' }, h('div', { class: 'ring', style: `--p:${sc.total / 100}` }, h('b', {}, sc.total), h('small', {}, 'of 100')),
       h('div', {}, h('h2', { style: 'margin:0' }, ok ? 'Passed ✓' : 'Keep practicing'), h('span', { class: 'muted' }, `${p.name} · pass mark ${PASS_MARK}`))),
     h('div', { class: 'card' }, h('h2', {}, 'Feedback'), h('dl', {}, h('dt', {}, 'Strength'), h('dd', {}, sc.strength), h('dt', {}, 'Growth area'), h('dd', {}, sc.growthArea), h('dt', {}, 'Next step'), h('dd', {}, sc.nextStep))),
-    h('div', { class: 'card' }, h('h2', {}, 'Sales steps'), h('ul', { class: 'steps' }, sc.steps.map(s => h('li', { class: s.result }, h('span', { class: 'chip' }, LABEL[s.result]), h('b', {}, STEP_NAMES[s.id] || s.id),
+    sc.formula ? h('div', { class: 'card' }, h('h2', {}, 'Buying formula'), h('small', { class: 'muted' }, 'Jeff Shore: buyers act when Current Dissatisfaction × Future Promise outweighs Cost + Fear.'),
+      h('dl', {}, ...[['Current dissatisfaction', 'dissatisfaction'], ['Future promise', 'promise'], ['Cost', 'cost'], ['Fear', 'fear']].flatMap(([l, k]) => [h('dt', {}, l), h('dd', {}, sc.formula[k] || 'Not heard')]))) : null,
+    h('div', { class: 'card' }, h('h2', {}, 'Sales steps'), h('small', { class: 'muted' }, 'Steps follow Jeff Shore\'s 4:2 Formula and Myers Barnes\' new home sales methods. Inspired by, not endorsed by, the authors.'), h('ul', { class: 'steps' }, sc.steps.map(s => h('li', { class: s.result }, h('span', { class: 'chip' }, LABEL[s.result]), h('b', {}, STEP_NAMES[s.id] || s.id),
       s.quote ? h('span', { class: 'q' }, `“${s.quote}”`) : null, s.reason ? h('small', {}, s.reason) : null)))),
     h('details', { class: 'card' }, h('summary', {}, 'Transcript'), h('pre', { style: 'white-space:pre-wrap;font:inherit;font-size:14px' }, transcript)),
-    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => session(p) }, 'Practice again'), h('button', { class: 'btn ghost', onclick: () => picker() }, 'Pick another buyer')));
+    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => session(p) }, 'Practice again'), h('button', { class: 'btn ghost', onclick: () => picker() }, 'Pick another buyer'))].filter(Boolean));
 }
 
 addEventListener('pagehide', stop);
