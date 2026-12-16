@@ -33,3 +33,17 @@ test('token: a Deepgram key without permission gets a plain explanation', async 
   const r = await call(token);
   assert.equal(r.statusCode, 502); assert.match(r.body.message, /Member role/);
 });
+
+test('score: a cut-off reply is retried once and then scored', async () => {
+  process.env.ANTHROPIC_API_KEY = 'a';
+  const t = 'Brooke: Welcome in, what are your names? Buyer: We are the Mendes family. Brooke: What is not working in your current home today? Buyer: Too small for the kids. Brooke: Can we set a time Saturday to pick a homesite?';
+  const good = JSON.stringify({ steps: [{ id: 'dissatisfaction', result: 'hit', quote: 'What is not working in your current home today?' }], strength: 's' });
+  const calls = [];
+  global.fetch = async (url, init) => { const b = JSON.parse(init.body); calls.push(b);
+    return { ok: true, json: async () => calls.length === 1 ? { stop_reason: 'max_tokens', content: [{ type: 'text', text: '{"steps":[{"id":"relationship","result":"hit","quo' }] } : { stop_reason: 'end_turn', content: [{ type: 'text', text: good }] } }; };
+  const r = await call(score, { body: { transcript: t } });
+  assert.equal(r.statusCode, 200);
+  assert.equal(calls.length, 2);
+  assert.ok(calls[0].max_tokens >= 4000);
+  assert.equal(r.body.steps.find(s => s.id === 'dissatisfaction').result, 'hit');
+});
